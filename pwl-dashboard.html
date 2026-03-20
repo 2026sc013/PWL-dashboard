@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PWL Score Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2333;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555b6e;
+    --accent: #4f8ef7;
+    --accent2: #2563eb;
+    --pass: #22c55e;
+    --pass-bg: rgba(34,197,94,0.1);
+    --marg: #f59e0b;
+    --marg-bg: rgba(245,158,11,0.1);
+    --fail: #ef4444;
+    --fail-bg: rgba(239,68,68,0.1);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Layout */
+  .shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 28px 0;
+    position: fixed; top: 0; left: 0; bottom: 0;
+  }
+  .main { margin-left: 220px; flex: 1; padding: 36px 40px; max-width: 960px; }
+
+  /* Sidebar */
+  .logo {
+    padding: 0 24px 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .logo-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .logo-title { font-size: 16px; font-weight: 600; color: var(--text); }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 24px;
+    cursor: pointer;
+    font-size: 13px; font-weight: 500;
+    color: var(--text2);
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,247,0.06); }
+  .nav-icon { width: 16px; height: 16px; opacity: 0.7; flex-shrink: 0; }
+  .nav-item.active .nav-icon { opacity: 1; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 24px 0;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Page header */
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  .page-sub { font-size: 13px; color: var(--text2); }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text3); margin-bottom: 14px;
+  }
+
+  /* Metric grid */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .metric {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); margin-bottom: 5px; }
+  .metric-value { font-size: 20px; font-weight: 600; font-family: 'DM Mono', monospace; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 500;
+    padding: 4px 10px; border-radius: 20px;
+  }
+  .badge-pass { background: var(--pass-bg); color: var(--pass); }
+  .badge-marg { background: var(--marg-bg); color: var(--marg); }
+  .badge-fail { background: var(--fail-bg); color: var(--fail); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .dot-pass { background: var(--pass); }
+  .dot-marg { background: var(--marg); }
+  .dot-fail { background: var(--fail); }
+
+  /* Project card header */
+  .proj-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
+  }
+  .proj-name { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  .proj-meta { font-size: 12px; color: var(--text2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .type-chip {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    background: rgba(79,142,247,0.1); color: var(--accent);
+    padding: 2px 8px; border-radius: 4px;
+  }
+  .thresh-note { font-size: 11px; color: var(--text3); margin-top: 6px; font-family: 'DM Mono', monospace; }
+
+  /* Inputs / selects */
+  input[type=text], input[type=url], input[type=number], select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+    border: 1px solid var(--border2);
+    background: transparent; color: var(--text);
+  }
+  .btn:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-size: 11px; font-weight: 500;
+    color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  .diff-up { color: var(--pass); font-weight: 500; }
+  .diff-down { color: var(--fail); font-weight: 500; }
+  .diff-same { color: var(--text3); }
+  tr.diff-row td { background: rgba(245,158,11,0.04); }
+
+  /* Threshold table */
+  .thresh-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .thresh-grid:last-child { border-bottom: none; }
+  .thresh-grid-header { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; padding: 0 0 8px; border-bottom: 1px solid var(--border2); margin-bottom: 4px; }
+  .thresh-type { font-size: 13px; font-weight: 500; }
+  .thresh-val { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+  /* Compare summary cards */
+  .compare-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .compare-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 16px; text-align: center;
+  }
+  .compare-card-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; font-family: 'DM Mono', monospace; }
+  .compare-card-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .compare-card-meta { font-size: 11px; color: var(--text2); margin-bottom: 10px; }
+
+  /* Winner banner */
+  .winner-banner {
+    background: var(--pass-bg); border: 1px solid rgba(34,197,94,0.2);
+    border-radius: var(--radius-sm); padding: 10px 16px;
+    font-size: 13px; font-weight: 500; color: var(--pass);
+    margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .warn-banner {
+    background: var(--marg-bg); border: 1px solid rgba(245,158,11,0.2);
+    border-radius: var(--radius-sm); padding: 10px 16px;
+    font-size: 12px; color: var(--marg); margin-bottom: 14px;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center; padding: 48px 20px;
+    color: var(--text3); font-size: 13px;
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.4; }
+
+  /* Status message */
+  .status-msg { font-size: 12px; margin-top: 8px; font-family: 'DM Mono', monospace; }
+  .status-ok { color: var(--pass); }
+  .status-err { color: var(--fail); }
+  .status-loading { color: var(--text2); }
+
+  /* Format example */
+  .format-example { overflow-x: auto; }
+
+  /* Grid helpers */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mt-1 { margin-top: 8px; }
+  .mt-2 { margin-top: 14px; }
+  .mt-3 { margin-top: 20px; }
+  .flex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  @media (max-width: 760px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 20px 16px; }
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .compare-pair { grid-template-columns: 1fr; }
+    .thresh-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="logo">
+      <div class="logo-label">Pavement QC</div>
+      <div class="logo-title">PWL Dashboard</div>
+    </div>
+    <div class="nav-item active" onclick="showTab('view')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/>
+        <rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/>
+      </svg>
+      Project view
+    </div>
+    <div class="nav-item" onclick="showTab('compare')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M3 8h10M10 5l3 3-3 3M6 11L3 8l3-3"/>
+      </svg>
+      Compare
+    </div>
+    <div class="nav-item" onclick="showTab('thresholds')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M2 4h12M4 8h8M6 12h4"/>
+      </svg>
+      Thresholds
+    </div>
+    <div class="nav-item" onclick="showTab('load')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1"/>
+      </svg>
+      Load data
+    </div>
+    <div class="sidebar-footer">v1.0 · PWL QC Tool</div>
+  </nav>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- PROJECT VIEW -->
+    <div id="tab-view">
+      <div class="page-header">
+        <div class="page-title">Project overview</div>
+        <div class="page-sub">All loaded job sites with PWL scores and density metrics</div>
+      </div>
+      <div id="project-list">
+        <div class="empty">
+          <div class="empty-icon">📋</div>
+          No projects loaded yet.<br>
+          Go to <strong>Load data</strong> to connect your Google Sheet or use sample data.
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARE -->
+    <div id="tab-compare" style="display:none;">
+      <div class="page-header">
+        <div class="page-title">Compare projects</div>
+        <div class="page-sub">Side-by-side metric comparison with highlighted differences</div>
+      </div>
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label>Project A</label>
+            <select id="compareA"></select>
+          </div>
+          <div>
+            <label>Project B</label>
+            <select id="compareB"></select>
+          </div>
+        </div>
+        <div class="mt-2">
+          <button class="btn btn-primary" onclick="runCompare()">Run comparison →</button>
+        </div>
+      </div>
+      <div id="compare-result"></div>
+    </div>
+
+    <!-- THRESHOLDS -->
+    <div id="tab-thresholds" style="display:none;">
+      <div class="page-header">
+        <div class="page-title">PWL thresholds</div>
+        <div class="page-sub">Set pass/marginal cutoffs per project type. Changes apply immediately to all project cards.</div>
+      </div>
+      <div class="card">
+        <div class="thresh-grid-header">
+          <span style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:0.06em;">Project type</span>
+          <span style="font-size:11px; color:var(--pass); text-transform:uppercase; letter-spacing:0.06em;">Pass ≥</span>
+          <span style="font-size:11px; color:var(--marg); text-transform:uppercase; letter-spacing:0.06em;">Marginal ≥</span>
+          <span style="font-size:11px; color:var(--fail); text-transform:uppercase; letter-spacing:0.06em;">Fail &lt;</span>
+        </div>
+        <div id="threshold-rows"></div>
+        <div class="mt-2 flex-row">
+          <button class="btn btn-primary" onclick="saveThresholds()">Save thresholds</button>
+          <span id="thresh-saved" style="font-size:12px; color:var(--pass); display:none; font-family:'DM Mono',monospace;">✓ saved</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOAD DATA -->
+    <div id="tab-load" style="display:none;">
+      <div class="page-header">
+        <div class="page-title">Load data</div>
+        <div class="page-sub">Connect a Google Sheet or use sample data to get started</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Google Sheets connection</div>
+        <label>Spreadsheet URL</label>
+        <input type="url" id="sheets-url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+        <p style="font-size:11px; color:var(--text3); margin-top:6px; font-family:'DM Mono',monospace;">
+          Sheet must be shared: File → Share → "Anyone with the link can view"
+        </p>
+        <div class="mt-2 flex-row">
+          <button class="btn btn-primary" onclick="loadFromSheets()">Load from Sheets →</button>
+          <button class="btn btn-sm" onclick="loadSampleData()">Use sample data</button>
+        </div>
+        <div id="load-status" class="status-msg"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Expected column headers</div>
+        <div class="format-example">
+          <table>
+            <thead><tr>
+              <th>Site Name</th><th>Date</th><th>Project Type</th>
+              <th>Mat Density</th><th>Joint Density</th><th>Air Voids</th><th>PWL Score</th>
+            </tr></thead>
+            <tbody><tr>
+              <td style="color:var(--text2)">Hwy 101 Ph.2</td>
+              <td style="color:var(--text2)">2024-03-15</td>
+              <td style="color:var(--text2)">Highway</td>
+              <td style="color:var(--text2)">94.2</td>
+              <td style="color:var(--text2)">93.8</td>
+              <td style="color:var(--text2)">4.1</td>
+              <td style="color:var(--text2)">91</td>
+            </tr></tbody>
+          </table>
+        </div>
+        <p style="font-size:11px; color:var(--text3); margin-top:10px; font-family:'DM Mono',monospace;">
+          Project Type values: Highway, Overlay, Airport, Parking (partial matches work)
+        </p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let projects = [];
+
+const defaultThresholds = {
+  'Highway / Freeway':        { pass: 90, marginal: 75 },
+  'Local Road / Overlay':     { pass: 85, marginal: 70 },
+  'Airport Pavement':         { pass: 92, marginal: 78 },
+  'Parking Lot / Commercial': { pass: 80, marginal: 65 },
+};
+let thresholds = JSON.parse(JSON.stringify(defaultThresholds));
+
+function getStatus(score, type) {
+  const t = thresholds[type] || thresholds['Local Road / Overlay'];
+  if (score >= t.pass)     return { label: 'Pass',     cls: 'badge-pass', dot: 'dot-pass' };
+  if (score >= t.marginal) return { label: 'Marginal', cls: 'badge-marg', dot: 'dot-marg' };
+  return                          { label: 'Fail',     cls: 'badge-fail', dot: 'dot-fail' };
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  const p = new Date(d);
+  return isNaN(p) ? d : p.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+}
+
+function renderProjects() {
+  const el = document.getElementById('project-list');
+  if (!projects.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📋</div>No projects loaded yet.<br>Go to <strong>Load data</strong> to connect your sheet or use sample data.</div>`;
+    return;
+  }
+  el.innerHTML = projects.map(p => {
+    const st = getStatus(p.pwl, p.type);
+    const t = thresholds[p.type] || {};
+    return `<div class="card">
+      <div class="proj-header">
+        <div>
+          <div class="proj-name">${p.site}</div>
+          <div class="proj-meta">
+            <span>${formatDate(p.date)}</span>
+            <span style="color:var(--text3)">·</span>
+            <span class="type-chip">${p.type}</span>
+          </div>
+        </div>
+        <span class="badge ${st.cls}"><span class="dot ${st.dot}"></span>${st.label} — PWL ${p.pwl}</span>
+      </div>
+      <div class="metric-grid">
+        <div class="metric"><div class="metric-label">Mat density</div><div class="metric-value">${p.mat}%</div></div>
+        <div class="metric"><div class="metric-label">Joint density</div><div class="metric-value">${p.joint}%</div></div>
+        <div class="metric"><div class="metric-label">Air voids</div><div class="metric-value">${p.voids}%</div></div>
+        <div class="metric"><div class="metric-label">PWL score</div><div class="metric-value">${p.pwl}</div></div>
+      </div>
+      <div class="thresh-note">Thresholds → Pass ≥ ${t.pass ?? '—'} · Marginal ≥ ${t.marginal ?? '—'} · Fail &lt; ${t.marginal ?? '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderThresholds() {
+  document.getElementById('threshold-rows').innerHTML = Object.entries(thresholds).map(([type, t]) => `
+    <div class="thresh-grid">
+      <div class="thresh-type">${type}</div>
+      <input type="number" id="pass-${type}" value="${t.pass}" min="0" max="100" style="font-family:'DM Mono',monospace;" />
+      <input type="number" id="marg-${type}" value="${t.marginal}" min="0" max="100" style="font-family:'DM Mono',monospace;" />
+      <div class="thresh-val" id="fail-disp-${type}">&lt; ${t.marginal}</div>
+    </div>
+  `).join('');
+  Object.keys(thresholds).forEach(type => {
+    const mi = document.getElementById('marg-' + type);
+    if (mi) mi.addEventListener('input', () => {
+      const fd = document.getElementById('fail-disp-' + type);
+      if (fd) fd.textContent = '< ' + mi.value;
+    });
+  });
+}
+
+function saveThresholds() {
+  Object.keys(thresholds).forEach(type => {
+    const pv = parseFloat(document.getElementById('pass-' + type)?.value);
+    const mv = parseFloat(document.getElementById('marg-' + type)?.value);
+    if (!isNaN(pv)) thresholds[type].pass = pv;
+    if (!isNaN(mv)) thresholds[type].marginal = mv;
+  });
+  renderProjects();
+  const s = document.getElementById('thresh-saved');
+  s.style.display = 'inline'; setTimeout(() => s.style.display = 'none', 2000);
+}
+
+function populateSelects() {
+  ['compareA','compareB'].forEach((id, i) => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = projects.map((p, idx) => `<option value="${idx}">${p.site} (${p.type})</option>`).join('');
+    if (i === 1 && projects.length > 1) sel.selectedIndex = 1;
+  });
+}
+
+function runCompare() {
+  const a = projects[+document.getElementById('compareA').value];
+  const b = projects[+document.getElementById('compareB').value];
+  const el = document.getElementById('compare-result');
+  if (!a || !b || a === b) { el.innerHTML = `<div class="empty">Select two different projects.</div>`; return; }
+  const stA = getStatus(a.pwl, a.type), stB = getStatus(b.pwl, b.type);
+  const fields = [
+    { label: 'PWL score',    va: a.pwl,   vb: b.pwl,   unit: '',  hib: true },
+    { label: 'Mat density',  va: a.mat,   vb: b.mat,   unit: '%', hib: true },
+    { label: 'Joint density',va: a.joint, vb: b.joint, unit: '%', hib: true },
+    { label: 'Air voids',    va: a.voids, vb: b.voids, unit: '%', hib: false },
+  ];
+  const rows = fields.map(f => {
+    const diff = parseFloat((f.va - f.vb).toFixed(2));
+    const aWins = f.hib ? diff > 0 : diff < 0;
+    const bWins = f.hib ? diff < 0 : diff > 0;
+    const aC = diff === 0 ? 'diff-same' : aWins ? 'diff-up' : 'diff-down';
+    const bC = diff === 0 ? 'diff-same' : bWins ? 'diff-up' : 'diff-down';
+    const aA = diff !== 0 ? (aWins ? '▲ ' : '▼ ') : '';
+    const bA = diff !== 0 ? (bWins ? '▲ ' : '▼ ') : '';
+    const diffTxt = diff === 0 ? `<span class="diff-same">—</span>`
+      : `<span class="${aWins ? 'diff-up':'diff-down'}">${diff > 0 ? '+':''}${diff}</span>`;
+    return `<tr${diff !== 0 ? ' class="diff-row"' : ''}><td style="font-weight:500">${f.label}</td><td><span class="${aC}">${aA}${f.va}${f.unit}</span></td><td><span class="${bC}">${bA}${f.vb}${f.unit}</span></td><td>${diffTxt}</td></tr>`;
+  }).join('');
+  const winner = a.pwl > b.pwl ? a.site : b.pwl > a.pwl ? b.site : null;
+  const sameType = a.type === b.type;
+  el.innerHTML = `<div class="card">
+    <div class="compare-pair">
+      <div class="compare-card">
+        <div class="compare-card-label">Project A</div>
+        <div class="compare-card-name">${a.site}</div>
+        <div class="compare-card-meta">${formatDate(a.date)} · ${a.type}</div>
+        <span class="badge ${stA.cls}"><span class="dot ${stA.dot}"></span>PWL ${a.pwl} — ${stA.label}</span>
+      </div>
+      <div class="compare-card">
+        <div class="compare-card-label">Project B</div>
+        <div class="compare-card-name">${b.site}</div>
+        <div class="compare-card-meta">${formatDate(b.date)} · ${b.type}</div>
+        <span class="badge ${stB.cls}"><span class="dot ${stB.dot}"></span>PWL ${b.pwl} — ${stB.label}</span>
+      </div>
+    </div>
+    ${!sameType ? `<div class="warn-banner">⚠ Different project types — thresholds may differ between these sites.</div>` : ''}
+    ${winner ? `<div class="winner-banner">▲ ${winner} scored higher overall</div>` : `<div style="font-size:13px;color:var(--text2);margin-bottom:12px;">Both projects have equal PWL scores.</div>`}
+    <table>
+      <thead><tr><th>Metric</th><th>${a.site}</th><th>${b.site}</th><th>Difference</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p style="font-size:11px;color:var(--text3);margin-top:10px;font-family:'DM Mono',monospace;">▲ green = better · ▼ red = lower · highlighted rows = values differ</p>
+  </div>`;
+}
+
+function showTab(name) {
+  ['view','compare','thresholds','load'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-item').forEach((el, i) => {
+    el.classList.toggle('active', ['view','compare','thresholds','load'][i] === name);
+  });
+}
+
+function loadSampleData() {
+  projects = [
+    { site: 'Highway 101 Phase 2',    date: '2024-03-15', type: 'Highway / Freeway',        mat: 94.2, joint: 93.8, voids: 4.1, pwl: 91 },
+    { site: 'Maple Ave Overlay',       date: '2024-05-22', type: 'Local Road / Overlay',     mat: 91.5, joint: 89.3, voids: 5.8, pwl: 78 },
+    { site: 'Airport Connector Rd',    date: '2024-07-10', type: 'Airport Pavement',         mat: 96.1, joint: 95.4, voids: 3.6, pwl: 93 },
+    { site: 'Lakeside Commerce Park',  date: '2024-09-01', type: 'Parking Lot / Commercial', mat: 88.0, joint: 86.7, voids: 6.9, pwl: 72 },
+  ];
+  document.getElementById('load-status').innerHTML = `<span class="status-ok">✓ 4 sample projects loaded</span>`;
+  renderProjects(); populateSelects(); showTab('view');
+}
+
+function extractSheetId(url) {
+  const m = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+  return m ? m[1] : null;
+}
+
+async function loadFromSheets() {
+  const url = document.getElementById('sheets-url').value.trim();
+  const id = extractSheetId(url);
+  const status = document.getElementById('load-status');
+  if (!id) { status.innerHTML = `<span class="status-err">✗ Could not find sheet ID in URL.</span>`; return; }
+  status.innerHTML = `<span class="status-loading">fetching…</span>`;
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv`);
+    if (!res.ok) throw new Error('Could not fetch. Make sure the sheet is shared publicly.');
+    const text = await res.text();
+    const rows = text.trim().split('\n').map(r => r.split(',').map(c => c.trim().replace(/^"|"$/g,'')));
+    const headers = rows[0].map(h => h.toLowerCase().replace(/\s+/g,''));
+    const idx = k => headers.findIndex(h => h.includes(k));
+    const si = idx('site') !== -1 ? idx('site') : idx('name');
+    const di = idx('date'), ti = idx('type'), mi = idx('mat'), ji = idx('joint');
+    const vi = idx('void') !== -1 ? idx('void') : idx('air');
+    const pi = idx('pwl') !== -1 ? idx('pwl') : idx('score');
+    if ([si,di,mi,ji,vi,pi].some(i => i === -1)) {
+      status.innerHTML = `<span class="status-err">✗ Missing columns. Check headers match the expected format.</span>`; return;
+    }
+    const typeMap = { highway:'Highway / Freeway', freeway:'Highway / Freeway', local:'Local Road / Overlay', overlay:'Local Road / Overlay', airport:'Airport Pavement', parking:'Parking Lot / Commercial', commercial:'Parking Lot / Commercial' };
+    projects = rows.slice(1).filter(r => r[si]).map(r => {
+      const raw = ti !== -1 ? r[ti].toLowerCase() : '';
+      const match = Object.keys(typeMap).find(k => raw.includes(k));
+      return { site: r[si], date: r[di], type: match ? typeMap[match] : (r[ti] || 'Local Road / Overlay'), mat: parseFloat(r[mi])||0, joint: parseFloat(r[ji])||0, voids: parseFloat(r[vi])||0, pwl: parseFloat(r[pi])||0 };
+    });
+    status.innerHTML = `<span class="status-ok">✓ ${projects.length} projects loaded</span>`;
+    renderProjects(); populateSelects(); showTab('view');
+  } catch(e) {
+    status.innerHTML = `<span class="status-err">✗ ${e.message}</span>`;
+  }
+}
+
+renderThresholds();
+renderProjects();
+</script>
+</body>
+</html>
